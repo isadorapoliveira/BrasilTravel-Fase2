@@ -1,0 +1,230 @@
+{
+  "companhia": [
+    {
+      "$group": {
+        "_id": {
+          "periodo": "$periodo",
+          "rotulo": "$voosSolicitados.voo.companhia.nome"
+        },
+        "solicitacoes": {
+          "$addToSet": "$_id"
+        },
+        "passageiros": {
+          "$sum": "$voosSolicitados.qtdPassageiros"
+        },
+        "receitaTotal": {
+          "$sum": "$voosSolicitados.precoTotal"
+        },
+        "precoMedio": {
+          "$avg": "$voosSolicitados.precoUnitario"
+        }
+      }
+    },
+    {
+      "$project": {
+        "_id": 0,
+        "periodo": "$_id.periodo",
+        "companhia": "$_id.rotulo",
+        "solicitacoes": {
+          "$size": "$solicitacoes"
+        },
+        "passageiros": 1,
+        "receitaTotal": 1,
+        "precoMedio": 1
+      }
+    },
+    {
+      "$sort": {
+        "periodo": 1,
+        "companhia": 1
+      }
+    }
+  ],
+  "ocupacao": [
+    {
+      "$sort": {
+        "dataCriacao": 1,
+        "_id": 1
+      }
+    },
+    {
+      "$group": {
+        "_id": {
+          "periodo": "$periodo",
+          "voo": "$voosSolicitados.voo._id"
+        },
+        "numeroVoo": {
+          "$first": "$voosSolicitados.voo.numeroVoo"
+        },
+        "companhia": {
+          "$first": "$voosSolicitados.voo.companhia.nome"
+        },
+        "origem": {
+          "$first": {
+            "$concat": [
+              "$voosSolicitados.voo.aeroportoOrigem.codigoIata",
+              " - ",
+              {
+                "$concat": [
+                  "$voosSolicitados.voo.aeroportoOrigem.destino.cidade",
+                  " - ",
+                  "$voosSolicitados.voo.aeroportoOrigem.destino.estado"
+                ]
+              }
+            ]
+          }
+        },
+        "destino": {
+          "$first": {
+            "$concat": [
+              "$voosSolicitados.voo.aeroportoDestino.codigoIata",
+              " - ",
+              {
+                "$concat": [
+                  "$voosSolicitados.voo.aeroportoDestino.destino.cidade",
+                  " - ",
+                  "$voosSolicitados.voo.aeroportoDestino.destino.estado"
+                ]
+              }
+            ]
+          }
+        },
+        "partida": {
+          "$first": "$voosSolicitados.voo.dataHoraPartida"
+        },
+        "classe": {
+          "$first": "$voosSolicitados.voo.classe"
+        },
+        "capacidadeTotal": {
+          "$first": "$voosSolicitados.voo.capacidadeTotal"
+        },
+        "passageirosReservados": {
+          "$sum": "$voosSolicitados.qtdPassageiros"
+        },
+        "receitaTotal": {
+          "$sum": "$voosSolicitados.precoTotal"
+        }
+      }
+    },
+    {
+      "$set": {
+        "periodo": "$_id.periodo",
+        "vagasDisponiveis": {
+          "$max": [
+            0,
+            {
+              "$subtract": [
+                "$capacidadeTotal",
+                "$passageirosReservados"
+              ]
+            }
+          ]
+        },
+        "taxaOcupacao": {
+          "$cond": [
+            {
+              "$gt": [
+                "$capacidadeTotal",
+                0
+              ]
+            },
+            {
+              "$multiply": [
+                {
+                  "$divide": [
+                    {
+                      "$toDecimal": "$passageirosReservados"
+                    },
+                    "$capacidadeTotal"
+                  ]
+                },
+                100
+              ]
+            },
+            0
+          ]
+        },
+        "classe": {
+          "$replaceAll": {
+            "input": {
+              "$ifNull": [
+                "$classe",
+                ""
+              ]
+            },
+            "find": "_",
+            "replacement": " "
+          }
+        }
+      }
+    },
+    {
+      "$sort": {
+        "periodo": 1,
+        "partida": 1,
+        "_id.voo": 1
+      }
+    },
+    {
+      "$project": {
+        "_id": 0
+      }
+    }
+  ],
+  "destino": [
+    {
+      "$match": {
+        "voosSolicitados.ordemVoo": 1
+      }
+    },
+    {
+      "$group": {
+        "_id": {
+          "periodo": "$periodo",
+          "rotulo": {
+            "$concat": [
+              "$voosSolicitados.voo.aeroportoDestino.destino.cidade",
+              " - ",
+              "$voosSolicitados.voo.aeroportoDestino.destino.estado"
+            ]
+          }
+        },
+        "solicitacoes": {
+          "$addToSet": "$_id"
+        },
+        "passageiros": {
+          "$sum": "$voosSolicitados.qtdPassageiros"
+        },
+        "receitaTotal": {
+          "$sum": "$voosSolicitados.precoTotal"
+        }
+      }
+    },
+    {
+      "$project": {
+        "_id": 0,
+        "periodo": "$_id.periodo",
+        "destino": "$_id.rotulo",
+        "solicitacoes": {
+          "$size": "$solicitacoes"
+        },
+        "passageiros": 1,
+        "receitaTotal": 1,
+        "ticketMedio": {
+          "$divide": [
+            "$receitaTotal",
+            {
+              "$size": "$solicitacoes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "$sort": {
+        "periodo": 1,
+        "destino": 1
+      }
+    }
+  ]
+}

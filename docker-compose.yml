@@ -1,0 +1,35 @@
+# MongoDB local de demonstracao, replica set de um membro para transacoes.
+name: brasiltravel-fase2
+services:
+  mongo:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo_data:/data/db
+      - ./scripts/mongodb:/scripts:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "mongodb://localhost:27017/admin?directConnection=true", "--eval", "quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  mongo-init:
+    image: mongo:7
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - ./scripts/mongodb:/scripts:ro
+    entrypoint: ["bash", "/scripts/iniciar-replica.sh"]
+  app:
+    build: .
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/brasiltravel?replicaSet=rs0&directConnection=true
+    ports:
+      - "127.0.0.1:8080:8080"
+volumes:
+  mongo_data:
