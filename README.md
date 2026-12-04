@@ -338,7 +338,7 @@ Dockerfile                    (imagem da aplicação)
 Link do vídeo de apresentação:
 
 ```text
-[https://youtu.be/ZvkA1D1h6o0](https://www.youtube.com/watch?v=2MjxVAXOjCg)
+https://www.youtube.com/watch?v=2MjxVAXOjCg
 ```
 
 ---
