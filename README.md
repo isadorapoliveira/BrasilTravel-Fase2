@@ -11,24 +11,24 @@ Sistema web de agência de viagens aéreas nacionais desenvolvido em **Java Spri
 
 ## Sobre o projeto
 
-O **BrasilTravel** é uma aplicação web desenvolvida para a disciplina de **Banco de Dados II**.
+O **BrasilTravel** é uma aplicação web desenvolvida como Fase 2 do projeto da disciplina de **Banco de Dados II**, com foco em banco de dados NoSQL.
 
-O projeto foi originalmente construído sobre um banco relacional (PostgreSQL). Nesta versão, o banco foi **migrado para um banco NoSQL orientado a documentos (MongoDB)**, e toda a aplicação (consultas, gravações, transações e relatórios) foi adaptada para operar sobre ele, usando **Spring Data MongoDB** e `MongoTemplate.aggregate()`.
+Na Fase 1, o projeto foi construído sobre um banco relacional (PostgreSQL). Nesta versão, o banco foi **migrado para o MongoDB**, e toda a aplicação (consultas, gravações, transações e relatórios) foi adaptada para operar sobre ele, utilizando **Spring Data MongoDB** e `MongoTemplate.aggregate()`.
 
 O sistema representa uma agência de viagens aéreas nacionais. Ele permite o gerenciamento de destinos, aeroportos, companhias aéreas, voos e solicitações de viagem. Também possui relatórios gerenciais construídos a partir das informações cadastradas no banco de dados.
 
-A modelagem de documentos e as decisões de projeto estão em [`docs/MODELAGEM_NOSQL.md`](docs/MODELAGEM_NOSQL.md).
+A modelagem de documentos e as decisões de projeto estão disponíveis em [`docs/MODELAGEM_NOSQL.md`](docs/MODELAGEM_NOSQL.md).
 
 ### Modelagem NoSQL em resumo
 
 | Antes (relacional) | Agora (MongoDB) | Estratégia |
 | --- | --- | --- |
-| `usuarios`, `destinos`, `companhias_aereas` | mesmas coleções | coleção própria |
-| `aeroportos` | `aeroportos` | embute o `destino` |
-| `voos` | `voos` | embute companhia e aeroportos de origem/destino |
-| `solicitacao_viagem` + `solicitacao_voo` | `solicitacoes_viagem` | resumo do usuário, destino principal e array `voosSolicitados` embutidos (sem JOINs) |
+| `usuarios`, `destinos`, `companhias_aereas` | Mesmas coleções | Coleção própria |
+| `aeroportos` | `aeroportos` | Embute o `destino` |
+| `voos` | `voos` | Embute companhia e aeroportos de origem e destino |
+| `solicitacao_viagem` + `solicitacao_voo` | `solicitacoes_viagem` | Embute resumo do usuário, destino principal e array `voosSolicitados` (sem JOINs) |
 | IDENTITY / sequences | `contadores` | `findAndModify` + `$inc` (atômico) |
-| FKs e constraints | índices únicos + `$jsonSchema` | ver `scripts/mongodb/criar-banco.js` |
+| FKs e constraints | Índices únicos + `$jsonSchema` | Definidos em `scripts/mongodb/criar-banco.js` |
 
 ---
 
@@ -53,7 +53,7 @@ A modelagem de documentos e as decisões de projeto estão em [`docs/MODELAGEM_N
 | Linguagem | Java JDK 21 |
 | Framework | Spring Boot 3.5.16 |
 | Interface | Thymeleaf |
-| Banco de dados | MongoDB 7 (NoSQL, documentos) |
+| Banco de dados | MongoDB 7 (NoSQL, orientado a documentos) |
 | Persistência | Spring Data MongoDB |
 | Gerenciador de dependências | Maven Wrapper incluso no projeto |
 | Servidor embutido | Apache Tomcat |
@@ -67,8 +67,8 @@ A modelagem de documentos e as decisões de projeto estão em [`docs/MODELAGEM_N
 Antes de executar o projeto, é necessário ter instalado:
 
 - Java JDK 21;
-- Docker Desktop com Compose (MongoDB 7 configurado automaticamente);
-- `mongosh` (opcional, para executar o script manualmente);
+- Docker Desktop com Compose;
+- `mongosh` (opcional, para executar scripts manualmente);
 - Git;
 - PowerShell, Prompt de Comando ou terminal equivalente.
 
@@ -80,49 +80,88 @@ java -version
 
 O resultado deve indicar uma versão Java 21.
 
+---
+
+## Como clonar o repositório
+
+Abra o PowerShell na pasta onde deseja salvar o projeto.
+
 Exemplo:
 
-```text
-java version "21.x.x"
+```powershell
+cd D:\Faculdade\BAN2\Trabalho02
 ```
 
+Clone o repositório:
+
+```powershell
+git clone https://github.com/isadorapoliveira/BrasilTravel-Fase2.git
+```
+
+Acesse a pasta do projeto:
+
+```powershell
+cd BrasilTravel-Fase2
+```
+
+Depois disso, siga as etapas de configuração do banco de dados e execução local descritas abaixo.
+
 ---
 
-## Obter o projeto
+## Banco de dados local
 
-Para a versão entregue em ZIP, extraia os arquivos em uma pasta própria e abra o terminal na pasta que contém `pom.xml` e `docker-compose.yml`. Se estiver usando o repositório, clone-o e selecione a branch que contém a versão MongoDB (não use a branch relacional).
+O projeto utiliza MongoDB. O script de criação do banco está em:
 
----
+```text
+scripts/mongodb/criar-banco.js
+```
 
-## Banco de dados (MongoDB)
+Ele cria as coleções com validação de esquema (`$jsonSchema`), os índices, os contadores e os dados iniciais. O script pode ser executado mais de uma vez.
 
-O script de criação do banco está em **`scripts/mongodb/criar-banco.js`**. Ele cria as coleções com validação de esquema (`$jsonSchema`), os índices, os contadores e os dados iniciais (usuários e catálogo). Pode ser executado mais de uma vez.
+O MongoDB precisa de um replica set para as transações de reserva e cancelamento. O Docker Compose configura automaticamente um membro local (`rs0`).
 
-### Docker (recomendado)
-
-O MongoDB precisa de um replica set para as transações de reserva e cancelamento. O Compose configura um membro local (`rs0`), sem expor o banco à rede externa.
+Com o Docker Desktop aberto, suba o banco:
 
 ```powershell
 docker compose up -d mongo mongo-init
+```
+
+Para conferir se a inicialização terminou:
+
+```powershell
 docker compose ps -a
 docker compose logs mongo-init
 ```
 
-Aguarde `mongo-init` terminar com código 0 e a mensagem `Banco brasiltravel pronto (replica set rs0).` O serviço inicializador configura o replica set, executa o script de criação uma vez e preserva os dados nos próximos inícios.
+O `mongo-init` deve terminar com código 0 e exibir a mensagem:
 
-Não execute `docker compose down -v` a menos que queira apagar todo o banco de demonstração. Para MongoDB instalado fora do Docker, configure um replica set primeiro e execute o script de criação antes de iniciar a aplicação.
+```text
+Banco brasiltravel pronto (replica set rs0).
+```
+
+Os dados são preservados nos próximos inícios.
+
+> Não execute `docker compose down -v`, a menos que queira apagar todo o banco de demonstração.
+
+Caso utilize um MongoDB instalado fora do Docker, configure um replica set e execute o script `criar-banco.js` antes de iniciar a aplicação.
 
 ---
 
 ## Configuração do banco
 
-As configurações estão em `src/main/resources/application.properties`. Por padrão:
+As configurações principais estão no arquivo:
+
+```text
+src/main/resources/application.properties
+```
+
+Por padrão, o projeto utiliza:
 
 ```properties
 spring.data.mongodb.uri=mongodb://localhost:27017/brasiltravel?replicaSet=rs0&directConnection=true
 ```
 
-Para usar outro servidor, defina a variável de ambiente antes de executar:
+Caso o MongoDB esteja em outro servidor, altere essa linha ou defina a variável de ambiente antes de executar:
 
 ```powershell
 $env:SPRING_DATA_MONGODB_URI="mongodb://usuario:senha@host:27017/brasiltravel?replicaSet=rs0"
@@ -130,17 +169,17 @@ $env:SPRING_DATA_MONGODB_URI="mongodb://usuario:senha@host:27017/brasiltravel?re
 
 ---
 
-## Como executar o projeto
+## Como compilar e executar o projeto
 
-Abra o PowerShell na pasta onde o projeto foi salvo.
+Com o MongoDB em execução, abra o PowerShell na pasta do projeto.
 
-Exemplo:
+Para compilar:
 
 ```powershell
-cd D:\Faculdade\BAN2\Trabalho02\BrasilTravel
+.\mvnw.cmd clean package -DskipTests
 ```
 
-Execute:
+Para executar:
 
 ```powershell
 .\mvnw.cmd spring-boot:run
@@ -149,18 +188,11 @@ Execute:
 Em Linux ou Mac:
 
 ```bash
+./mvnw clean package -DskipTests
 ./mvnw spring-boot:run
 ```
 
-Garanta que o MongoDB esteja em execução (veja a seção anterior). Opcionalmente, compile antes de executar:
-
-```powershell
-.\mvnw.cmd clean package -DskipTests
-```
-
-Em Linux ou Mac: `./mvnw clean package -DskipTests`.
-
-Aguarde a carga de dados terminar e apareça no terminal uma mensagem semelhante a:
+Aguarde a carga de dados terminar e aparecer no terminal uma mensagem semelhante a:
 
 ```text
 Started BrasiltravelApplication
@@ -174,27 +206,19 @@ http://localhost:8080
 
 > O terminal precisa permanecer aberto enquanto o sistema estiver em uso. Se o terminal for fechado, a aplicação será encerrada.
 
-### Alternativa: tudo via Docker
-
-Para subir banco, inicializador e aplicação juntos:
+Para subir banco e aplicação juntos via Docker:
 
 ```powershell
 docker compose up --build
 ```
 
-### Passo a passo resumido
+Para executar os testes automatizados (usam o banco separado `brasiltravel_teste`):
 
-1. Instale Java JDK 21, Docker Desktop com Compose e Git (o Maven Wrapper já está incluso).
-2. Extraia o projeto em uma pasta própria ou clone a branch NoSQL da equipe.
-3. Abra o Docker Desktop e o PowerShell na pasta que contém `pom.xml` e `docker-compose.yml`.
-4. Suba o banco: `docker compose up -d mongo mongo-init`. Confira com `docker compose ps -a` e `docker compose logs mongo-init`; o `mongo-init` deve terminar com código 0 (o MongoDB usa o replica set `rs0` para transações).
-5. Compile: `.\mvnw.cmd clean package -DskipTests` (Linux/Mac: `./mvnw clean package -DskipTests`).
-6. Execute: `.\mvnw.cmd spring-boot:run` (Linux/Mac: `./mvnw spring-boot:run`), aguarde a carga de dados e acesse `http://localhost:8080`.
-7. Faça login com os usuários da seção [Usuários de acesso](#usuários-de-acesso).
-8. Teste: ida e volta, cancelamento, CRUDs, filtros, os três relatórios e a exportação CSV. Selecione o voo de ida antes do de volta; solicitações canceladas não podem ser reativadas.
-9. Consultas MongoDB: `docker compose exec -T mongo mongosh --quiet brasiltravel --file /scripts/consultas-exemplo.js`
-10. Testes automatizados (usam o banco separado `brasiltravel_teste`): `.\mvnw.cmd test`
-11. Para parar: `Ctrl+C` no Java e `docker compose stop mongo`. Para retomar, repita os passos 4 e 6; os dados são preservados por padrão. **Não use `docker compose down -v`** a menos que queira apagar todos os dados locais.
+```powershell
+.\mvnw.cmd test
+```
+
+Para parar, use `Ctrl+C` no terminal da aplicação e `docker compose stop mongo`. Os dados são preservados para a próxima execução.
 
 ---
 
@@ -209,7 +233,7 @@ docker compose up --build
 
 ## Dados de demonstração
 
-Por padrão, a aplicação gera a base comercial de demonstração na primeira execução e preserva os dados nos próximos inícios.
+Por padrão, a aplicação gera os dados de demonstração na primeira execução e os preserva nos próximos inícios.
 
 Essa configuração está definida em:
 
@@ -217,7 +241,9 @@ Essa configuração está definida em:
 app.dados-exemplo.recriar=${APP_DADOS_EXEMPLO_RECRIAR:false}
 ```
 
-Para recriar os dados comerciais explicitamente, defina `APP_DADOS_EXEMPLO_RECRIAR=true` apenas em um banco de demonstração (isso apaga solicitações e voos anteriores).
+Para recriar os dados, defina `APP_DADOS_EXEMPLO_RECRIAR=true`.
+
+> Use essa opção apenas em um banco de demonstração, pois ela apaga as solicitações e os voos anteriores.
 
 Com a carga inicial, o sistema gera automaticamente:
 
@@ -228,7 +254,7 @@ Com a carga inicial, o sistema gera automaticamente:
 - solicitações históricas;
 - dados para os relatórios.
 
-A data de referência simulada do sistema é **27/09/2026**. O script `criar-banco.js` cria coleções, validadores, índices, contadores e catálogo; o aplicativo gera voos e solicitações na primeira inicialização.
+A data de referência simulada do sistema é **27/09/2026**.
 
 Os voos futuros são gerados no período de:
 
@@ -242,7 +268,7 @@ As solicitações históricas são distribuídas no período de:
 01/01/2026 a 27/09/2026
 ```
 
-Os relatórios foram pensados para utilizar esse período histórico (status `FINALIZADA`) como base de demonstração.
+Os relatórios foram pensados para utilizar esse período histórico como base de demonstração.
 
 ---
 
@@ -260,7 +286,9 @@ Todos os relatórios possuem filtro obrigatório por status, com valor padrão:
 Finalizada
 ```
 
-Também há filtros por período, companhia aérea e aeroportos de origem e destino, conforme o tipo de relatório. As telas e o CSV usam `MongoTemplate.aggregate()` e os mesmos pipelines de `scripts/mongodb/relatorios.json` utilizados pelo script de demonstração. Ocupação e vagas no relatório são calculadas para o recorte de status/período, não representam necessariamente as vagas operacionais atuais.
+Também há filtros por período, companhia aérea e aeroportos de origem e destino, conforme o tipo de relatório.
+
+As telas e a exportação CSV utilizam os pipelines de agregação definidos em `scripts/mongodb/relatorios.json`. Para executar as mesmas consultas diretamente no MongoDB:
 
 ```powershell
 docker compose exec -T mongo mongosh --quiet brasiltravel --file /scripts/consultas-exemplo.js
@@ -282,7 +310,11 @@ O cliente pode criar uma solicitação selecionando:
 - voo de volta;
 - quantidade de passageiros.
 
-Selecione primeiro o voo de ida para liberar as opções de data e voo de volta. A data de volta deve ser posterior à data de ida. Se a volta for informada, data e voo são obrigatórios em conjunto. Solicitações canceladas não podem ser reativadas; crie outra solicitação.
+A data de volta deve ser posterior à data de ida.
+
+Para selecionar o voo de volta, primeiro é necessário selecionar o voo de ida. Se a volta for informada, a data e o voo de volta são obrigatórios.
+
+Solicitações canceladas não podem ser reativadas. Nesse caso, é necessário criar uma nova solicitação.
 
 ### Voos
 
@@ -298,8 +330,15 @@ As solicitações podem ser acompanhadas por status, permitindo controle adminis
 
 ## Backup e restauração do banco
 
-```bash
+Para gerar um backup do banco local:
+
+```powershell
 mongodump --uri="mongodb://localhost:27017/brasiltravel?replicaSet=rs0&directConnection=true" --out=backup
+```
+
+Para restaurar o backup em outro ambiente local:
+
+```powershell
 mongorestore --uri="mongodb://localhost:27017/?replicaSet=rs0&directConnection=true" backup
 ```
 
@@ -308,38 +347,50 @@ mongorestore --uri="mongodb://localhost:27017/?replicaSet=rs0&directConnection=t
 ## Estrutura básica do projeto
 
 ```text
-src/
- └── main/
-     ├── java/
-     │   └── br/com/brasiltravel/brasiltravel/
-     │       ├── config/
-     │       ├── controller/
-     │       ├── model/
-     │       ├── repository/
-     │       └── service/
-     └── resources/
-         ├── templates/
-         ├── static/
-         └── application.properties
-scripts/mongodb/
- ├── criar-banco.js          (criação do banco: coleções, validação, índices, dados iniciais)
- ├── consultas-exemplo.js    (executa os mesmos pipelines dos relatórios)
- ├── relatorios.json          (pipelines compartilhados)
- └── iniciar-replica.sh        (inicialização do replica set)
-docs/MODELAGEM_NOSQL.md       (modelagem de documentos e decisões)
-docker-compose.yml            (MongoDB + aplicação)
-Dockerfile                    (imagem da aplicação)
+BrasilTravel-Fase2/
+ ├── src/
+ │   ├── main/
+ │   │   ├── java/
+ │   │   │   └── br/com/brasiltravel/brasiltravel/
+ │   │   │       ├── config/
+ │   │   │       ├── controller/
+ │   │   │       │   └── advice/
+ │   │   │       ├── dto/
+ │   │   │       ├── model/
+ │   │   │       │   └── enums/
+ │   │   │       ├── repository/
+ │   │   │       └── service/
+ │   │   └── resources/
+ │   │       ├── templates/
+ │   │       ├── static/
+ │   │       └── application.properties
+ │   └── test/
+ │       └── java/br/com/brasiltravel/brasiltravel/
+ ├── scripts/
+ │   └── mongodb/
+ │       ├── criar-banco.js
+ │       ├── consultas-exemplo.js
+ │       ├── relatorios.json
+ │       ├── verificar-banco.js
+ │       └── iniciar-replica.sh
+ ├── docs/
+ │   └── MODELAGEM_NOSQL.md
+ ├── docker-compose.yml
+ ├── Dockerfile
+ ├── pom.xml
+ ├── mvnw
+ └── mvnw.cmd
 ```
 
 ---
 
 ## Vídeo de demonstração
 
-Link do vídeo de apresentação:
+Clique na imagem abaixo para assistir ao vídeo de apresentação no YouTube:
 
-```text
-https://www.youtube.com/watch?v=2MjxVAXOjCg
-```
+[![Vídeo de demonstração do BrasilTravel](https://img.youtube.com/vi/2MjxVAXOjCg/hqdefault.jpg)](https://www.youtube.com/watch?v=2MjxVAXOjCg)
+
+Link direto: <https://www.youtube.com/watch?v=2MjxVAXOjCg>
 
 ---
 
